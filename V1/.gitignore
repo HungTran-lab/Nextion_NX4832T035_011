@@ -1,0 +1,37 @@
+# ESP32 + Nextion NX4832T035
+
+## 1. Đấu nối phần cứng
+
+| Thiết bị          | Chân ESP32 |
+|-------------------|------------|
+| Nextion RX        | GPIO17 (TX2) |
+| Nextion TX        | GPIO16 (RX2) |
+| Nextion GND       | GND |
+| Nextion 5V        | Nguồn 5V riêng (Nextion 3.5" hút dòng khá lớn, không nên lấy trực tiếp từ ESP32) |
+| DS18B20 data      | GPIO4 (nhớ điện trở kéo lên 4.7kΩ giữa data và 3.3V) |
+| FET (gate/opto)   | GPIO33 |
+| Buzzer            | GPIO18 |
+| WS2812 din        | GPIO13 |
+
+> Nếu bạn đã nối DS18B20 vào chân khác trong thực tế, đổi lại macro `DS18B20_PIN` trong `src/main.cpp`.
+
+## 2. Cấu hình bên trong Nextion Editor (rất quan trọng)
+
+Để ESP32 nhận được sự kiện, trong Nextion Editor bạn cần:
+
+- **c0 (checkbox)**: tab Event → "Touch Release Event" → bật "Send Component ID".
+- **r0 (radio)**: tương tự, bật "Send Component ID" ở Touch Release Event.
+- **h0 (slider)**: quan trọng nhất — vào tab Event của slider, ở mục "Touch Release Event" (hoặc "Value Change" tùy bản Editor), tick "Send Component ID". Code hiện tại chỉ đọc giá trị slider lúc bạn thả tay (pop event) — nếu muốn LED sáng mượt theo thời gian thực lúc đang kéo, nói mình biết để đổi cách bắt sự kiện.
+- Đặt ID (id) từng control đúng như bảng: t2=5, c0=8, r0=9, h0=7 (thuộc tính "id" của từng object trong Nextion Editor).
+- Baud rate Nextion mặc định 9600 — code dùng baud mặc định của thư viện. Nếu bạn đã đổi baud trên màn hình, cần sửa lại tương ứng.
+
+## 3. Build & Upload
+
+```bash
+pio run -t upload
+pio device monitor
+```
+
+## 4. Ghi chú thư viện
+
+Thư viện `ITEADLIB_Arduino_Nextion` trên ESP32 dùng `Serial2` mặc định (RX2=16, TX2=17). Nếu bản thư viện bạn cài không tự nhận ESP32, mở file `NexConfig.h` trong thư viện (thường ở `.pio/libdeps/esp32dev/ITEADLIB_Arduino_Nextion/NexConfig.h`) và kiểm tra dòng định nghĩa `nexSerial` có trỏ đúng `Serial2` hay chưa.

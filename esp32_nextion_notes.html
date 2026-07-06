@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Kinh nghiệm giao tiếp ESP32 &harr; Nextion</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel2: #1e222b;
+    --text: #e6e6e6;
+    --muted: #9aa3b2;
+    --accent: #4fd1c5;
+    --warn: #f0b429;
+    --danger: #f56565;
+    --ok: #68d391;
+    --code-bg: #10131a;
+    --border: #2a2f3a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.6;
+  }
+  header {
+    padding: 36px 24px 24px;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+  header h1 {
+    margin: 0 0 8px;
+    font-size: 28px;
+  }
+  header p {
+    color: var(--muted);
+    margin: 0;
+  }
+  .container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 24px 60px;
+  }
+  nav {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin-bottom: 28px;
+  }
+  nav h3 { margin: 0 0 10px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em;}
+  nav ul { margin: 0; padding-left: 18px; columns: 2; }
+  nav a { color: var(--accent); text-decoration: none; font-size: 14px; }
+  nav a:hover { text-decoration: underline; }
+
+  section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 22px 26px;
+    margin-bottom: 20px;
+  }
+  section h2 {
+    margin-top: 0;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  section h2 .tag {
+    font-size: 12px;
+    background: var(--panel2);
+    color: var(--accent);
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+  }
+  h3 { font-size: 16px; margin-bottom: 8px; }
+  code {
+    background: var(--code-bg);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.9em;
+    color: #a8e6cf;
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    font-size: 13.5px;
+  }
+  pre code { background: none; padding: 0; color: #d1f7e5; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0;
+    font-size: 14px;
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 8px 10px;
+    text-align: left;
+  }
+  th { background: var(--panel2); color: var(--muted); }
+
+  .box {
+    border-left: 4px solid var(--accent);
+    background: var(--panel2);
+    padding: 10px 16px;
+    border-radius: 6px;
+    margin: 12px 0;
+  }
+  .box.warn { border-left-color: var(--warn); }
+  .box.danger { border-left-color: var(--danger); }
+  .box.ok { border-left-color: var(--ok); }
+  .box strong { display: block; margin-bottom: 4px; }
+
+  .pin-table td:nth-child(1) { color: var(--accent); font-weight: 600; }
+
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 20px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Kinh nghiệm giao tiếp ESP32 &harr; Nextion</h1>
+  <p>Ghi chú tổng hợp: Button, Checkbox, Slider, FET/Relay, Buzzer, DS18B20, WS2812 — mô hình Nextion tự quản lý giao diện, ESP32 chỉ xử lý logic.</p>
+</header>
+
+<div class="container">
+
+<nav>
+  <h3>Mục lục</h3>
+  <ul>
+    <li><a href="#kientruc">1. Kiến trúc tổng quan</a></li>
+    <li><a href="#pin">2. Sơ đồ chân sử dụng</a></li>
+    <li><a href="#lookup">3. Bảng tra cứu (lookup table)</a></li>
+    <li><a href="#button">4. Button</a></li>
+    <li><a href="#checkbox">5. Checkbox</a></li>
+    <li><a href="#radio">6. Radio (đã bỏ)</a></li>
+    <li><a href="#slider">7. Slider</a></li>
+    <li><a href="#fet">8. FET / Relay (ngõ ra)</a></li>
+    <li><a href="#buzzer">9. Buzzer</a></li>
+    <li><a href="#ds18b20">10. DS18B20</a></li>
+    <li><a href="#ws2812">11. WS2812</a></li>
+    <li><a href="#waveform">11b. Waveform</a></li>
+    <li><a href="#naming">11c. Quy tắc đặt tên object</a></li>
+    <li><a href="#loi">12. Checklist lỗi thường gặp</a></li>
+  </ul>
+</nav>
+
+<section id="kientruc">
+  <h2>1. Kiến trúc tổng quan <span class="tag">Mô hình A</span></h2>
+  <p>Nextion tự quản lý toàn bộ giao diện (trang, hiệu ứng, vị trí). ESP32 chỉ đóng vai trò:</p>
+  <ul>
+    <li><strong>Gửi dữ liệu ra:</strong> cập nhật Text/Number khi có giá trị mới (nhiệt độ, trạng thái...).</li>
+    <li><strong>Nhận sự kiện vào:</strong> xử lý khi người dùng chạm Button/Checkbox/Slider.</li>
+  </ul>
+  <div class="box">
+    <strong>Giao thức vật lý</strong>
+    UART thuần (TX/RX + GND). Mỗi lệnh ESP32 gửi đi phải kết thúc bằng 3 byte <code>0xFF 0xFF 0xFF</code>.
+  </div>
+</section>
+
+<section id="pin">
+  <h2>2. Sơ đồ chân đã dùng trong dự án</h2>
+  <table class="pin-table">
+    <tr><th>Chân ESP32</th><th>Chức năng</th><th>Ghi chú</th></tr>
+    <tr><td>GPIO23</td><td>UART RX (nhận từ Nextion TX)</td><td>Nextion TX ra mức 5V &rarr; cân nhắc chia áp bảo vệ ESP32</td></tr>
+    <tr><td>GPIO22</td><td>UART TX (gửi tới Nextion RX)</td><td>3.3V ESP32 &rarr; Nextion RX, thường không cần chia áp</td></tr>
+    <tr><td>GPIO33</td><td>Ngõ ra điều khiển (FET/Relay/LED)</td><td>Điều khiển bởi Checkbox</td></tr>
+    <tr><td>GPIO18</td><td>Ngõ ra điều khiển</td><td>Là chân SPI SCK mặc định — tránh dùng nếu có thiết bị SPI khác</td></tr>
+    <tr><td>GPIO5</td><td>DS18B20 (1-Wire)</td><td>Cần điện trở pull-up 4.7kΩ nếu dùng cảm biến trần 3 chân</td></tr>
+    <tr><td>GPIO13</td><td>WS2812 Data</td><td>1 LED, dùng thư viện Adafruit_NeoPixel</td></tr>
+  </table>
+  <div class="box warn">
+    <strong>Lưu ý PlatformIO</strong>
+    ESP32 dùng GPIO Matrix nên UART có thể gán bất kỳ chân nào (không bắt buộc theo mặc định 16/17). Với thư viện ITEADLIB, phải tự <code>nexSerial.begin(baud, SERIAL_8N1, RX, TX)</code> thủ công thay vì gọi <code>nexInit()</code>, vì hàm đó chỉ dùng chân mặc định.
+  </div>
+</section>
+
+<section id="lookup">
+  <h2>3. Bảng tra cứu (Lookup Table)</h2>
+  <p>Nextion không gửi tên object khi có sự kiện — chỉ gửi số. Cấu trúc gói tin sự kiện chạm:</p>
+  <pre><code>0x65  [Page ID]  [Component ID]  [Event Type]  0xFF 0xFF 0xFF</code></pre>
+  <p><strong>Page ID + Component ID</strong> là cặp định danh duy nhất cho 1 object. Vì Component ID được đánh số lại từ đầu ở mỗi trang, <strong>luôn phải kiểm tra cả hai</strong>, không chỉ Component ID.</p>
+  <div class="box ok">
+    <strong>Cách xác nhận ID thật</strong>
+    Không đoán ID — luôn mở Attribute Panel trong Nextion Editor để lấy đúng số thật, vì thứ tự tạo/xoá object có thể làm ID không như kỳ vọng.
+  </div>
+</section>
+
+<section id="button">
+  <h2>4. Button</h2>
+  <ul>
+    <li>Không có giá trị lưu trữ — chỉ là sự kiện "vừa được nhấn/nhả", không cần <code>getValue()</code>.</li>
+    <li>Dùng <code>attachPop()</code> nếu cấu hình Touch Release Event trong Nextion Editor.</li>
+  </ul>
+  <pre><code>void bt0_1_callback(void *ptr) {
+    Serial.println("Button duoc nhan");
+    // thực hiện hành động one-shot tại đây
+}</code></pre>
+</section>
+
+<section id="checkbox">
+  <h2>5. Checkbox <span class="tag">Dễ kiểm soát nhất</span></h2>
+  <p>Mỗi checkbox độc lập hoàn toàn với checkbox khác — 1 callback lo trọn 1 pin, không ràng buộc lẫn nhau.</p>
+  <pre><code>void cb0_1_callback(void *ptr) {
+    uint32_t value = 0;
+    cb0_1.getValue(&value);       // BẮT BUỘC hỏi lại, sự kiện chạm không mang giá trị
+    digitalWrite(PIN_OUT, value ? HIGH : LOW);
+}</code></pre>
+  <div class="box">
+    <strong>2 checkbox ở 2 trang cùng điều khiển 1 ngõ ra</strong>
+    Hoàn toàn khả thi (dùng chung <code>digitalWrite(PIN,...)</code> trong 2 callback khác nhau), nhưng lưu ý: trạng thái tick giữa 2 trang <em>không tự đồng bộ</em> — bật ở Page 0 không tự tick checkbox tương ứng ở Page 1.
+  </div>
+</section>
+
+<section id="radio">
+  <h2>6. Radio <span class="tag">Đã thay bằng Checkbox</span></h2>
+  <p>Radio hoạt động giống checkbox về giao thức (có <code>getValue()</code>), nhưng có tính <strong>loại trừ lẫn nhau</strong> trong cùng nhóm — chọn radio này phải chủ động tắt ngõ ra của radio khác trong cùng nhóm.</p>
+  <div class="box danger">
+    <strong>Vì sao đã bỏ Radio</strong>
+    Các callback trong cùng nhóm radio ràng buộc lẫn nhau: thêm/bớt 1 radio là phải rà lại toàn bộ callback còn lại. Chuyển hết sang Checkbox giúp mỗi ngõ ra độc lập, code đơn giản và ít lỗi hơn hẳn.
+  </div>
+</section>
+
+<section id="slider">
+  <h2>7. Slider</h2>
+  <ul>
+    <li><code>attachPop()</code> = kích hoạt khi <strong>nhả tay</strong> ra khỏi slider, không phải khi đang kéo.</li>
+    <li>Giá trị trả về theo đúng range (<code>minval</code>/<code>maxval</code>) đã cấu hình trong Nextion Editor — cần để đúng 0-255 nếu dùng trực tiếp cho màu RGB.</li>
+  </ul>
+  <pre><code>void h0_callback(void *ptr) {
+    uint32_t value = 0;
+    h0.getValue(&value);              // 0-255 nếu range slider đã set đúng
+    pixel.setPixelColor(0, pixel.Color((uint8_t)value, currentG, currentB));
+    pixel.show();
+}</code></pre>
+</section>
+
+<section id="fet">
+  <h2>8. FET / Relay (ngõ ra công suất)</h2>
+  <p>Về phía code, FET/Relay xử lý giống hệt ngõ ra của Checkbox — chỉ là <code>digitalWrite()</code> đơn giản. Khác biệt nằm ở phần cứng:</p>
+  <ul>
+    <li>Luôn có điện trở kéo xuống (pull-down) ở cực Gate của FET để tránh trạng thái lơ lửng khi ESP32 chưa khởi động xong.</li>
+    <li>Với tải cảm ứng (relay, động cơ, quạt), cần diode chống dòng ngược song song với tải.</li>
+    <li>Không cấp nguồn tải qua chân 5V/3.3V của ESP32 — dùng nguồn ngoài phù hợp dòng tải.</li>
+  </ul>
+</section>
+
+<section id="buzzer">
+  <h2>9. Buzzer</h2>
+  <p>Có 2 kiểu buzzer, cách điều khiển khác nhau:</p>
+  <table>
+    <tr><th>Loại</th><th>Cách điều khiển</th></tr>
+    <tr><td>Buzzer có sẵn dao động (active buzzer)</td><td><code>digitalWrite(PIN, HIGH/LOW)</code> — giống hệt logic Checkbox điều khiển ngõ ra.</td></tr>
+    <tr><td>Buzzer thụ động (passive buzzer)</td><td>Cần tạo xung bằng <code>tone(PIN, frequency)</code> / <code>noTone(PIN)</code> để phát ra âm thanh đúng tần số mong muốn.</td></tr>
+  </table>
+  <div class="box warn">
+    <strong>Lưu ý</strong>
+    Nếu dùng chung logic callback Checkbox để bật buzzer cảnh báo, cân nhắc thêm điều kiện thời gian (không kêu liên tục) để tránh gây khó chịu khi trạng thái nhấp nháy liên tục.
+  </div>
+</section>
+
+<section id="ds18b20">
+  <h2>10. DS18B20</h2>
+  <ul>
+    <li>Giao tiếp 1-Wire — dùng thư viện <code>OneWire</code> + <code>DallasTemperature</code>.</li>
+    <li>Cần điện trở pull-up 4.7kOhm giữa Data và VCC nếu dùng cảm biến trần.</li>
+    <li>Component <strong>Number</strong> trên Nextion chỉ hiển thị số nguyên — muốn số thập phân (32.5°C) phải đổi sang component <strong>Text</strong> và tự format chuỗi bằng <code>snprintf</code>.</li>
+  </ul>
+  <div class="box danger">
+    <strong>Lỗi hay gặp nhất: block chương trình</strong>
+    <code>requestTemperatures()</code> mặc định chờ ~750ms (blocking), khiến <code>loop()</code> không gọi <code>nexLoop()</code> kịp thời trong lúc đó &rarr; gây <code>recvRetCommandFinished err</code> khi Nextion gửi sự kiện đúng lúc này. 
+    <br><strong>Cách sửa:</strong> <code>ds18b20.setWaitForConversion(false)</code>, tách quy trình "yêu cầu đo" và "đọc kết quả" thành 2 bước non-blocking dựa trên <code>millis()</code>.
+  </div>
+  <pre><code>char tempBuf[16];
+snprintf(tempBuf, sizeof(tempBuf), "%.1f", tempC);  // "32.5"
+tx0_1.setText(tempBuf);</code></pre>
+</section>
+
+<section id="ws2812">
+  <h2>11. WS2812</h2>
+  <ul>
+    <li>Dùng thư viện <code>Adafruit_NeoPixel</code>.</li>
+    <li>Mỗi kênh màu (R/G/B) có thể gán riêng cho 1 Slider — nhớ giữ biến lưu trạng thái các kênh còn lại để không bị mất màu khi chỉnh 1 kênh.</li>
+  </ul>
+  <pre><code>pixel.setPixelColor(0, pixel.Color(red, green, blue));
+pixel.show();</code></pre>
+</section>
+
+<section id="waveform">
+  <h2>11b. Waveform</h2>
+  <ul>
+    <li>Chỉ <strong>vẽ hình</strong>, không hiển thị số — luôn kết hợp thêm 1 Text riêng để đọc giá trị chính xác.</li>
+    <li>Mỗi điểm dữ liệu chỉ nhận 1 byte (0-255) — phải tự quy đổi (scale) giá trị thật về đúng thang này.</li>
+    <li>Không cần <code>attachPop()</code>/thêm vào <code>nex_listen_list</code> — Waveform không phát sự kiện, chỉ nhận dữ liệu qua <code>addValue()</code>.</li>
+  </ul>
+  <pre><code>uint8_t tempToWaveByte(float tempC) {
+    float clamped = constrain(tempC, 20.0, 40.0);      // thu hẹp range theo môi trường thực tế
+    return (uint8_t)map((long)(clamped * 10), 200, 400, 0, 255);
+}
+s0.addValue(0, tempToWaveByte(tempC));  // kênh 0</code></pre>
+  <div class="box warn">
+    <strong>Đồ thị "phẳng" không hẳn là lỗi</strong>
+    Nếu range quy đổi quá rộng so với dao động thực tế (vd: chọn 0-50°C nhưng nhiệt độ phòng chỉ quanh 25-30°C), đường vẽ sẽ gần như nằm ngang dù cảm biến vẫn đọc đúng. Thu hẹp range theo đúng khoảng dao động thực tế để đồ thị phản ứng rõ hơn.
+  </div>
+  <div class="box">
+    <strong>Kiểm tra khi "không thấy gì"</strong>
+    Trước khi nghi ngờ code, thử gửi tay qua Docklight lệnh <code>add [id],[channel],[value]</code> khi màn hình đang đứng đúng trang có Waveform — loại trừ được nguyên nhân do cấu hình Nextion Editor (sai <code>id</code>, trùng màu nền/nét vẽ, channel chưa bật) trước khi đi tìm lỗi ở ESP32.
+  </div>
+</section>
+
+<section id="naming">
+  <h2>11c. Quy tắc đặt tên object <span class="tag">Rất quan trọng</span></h2>
+  <div class="box danger">
+    <strong>Bẫy hay gặp: tên trùng giữa các Page</strong>
+    Thư viện ITEADLIB gửi lệnh dựa theo <strong>tên object (Objname)</strong>, không phải theo cặp Page+ID. Nếu 2 object ở 2 Page khác nhau vô tình cùng tên (rất dễ xảy ra khi copy-paste object giữa các trang, ví dụ cả 2 đều tên mặc định <code>t1</code>), lệnh gửi tới 1 object sẽ áp dụng cho <strong>mọi object cùng tên đang có trên trang đang hiển thị</strong> — gây hiện tượng "giá trị hiện đúng ở mọi trang" dù chỉ định gửi cho 1 trang.
+  </div>
+  <p><strong>Nguyên tắc:</strong> tên object phải là duy nhất trong toàn bộ project, không chỉ duy nhất trong 1 Page.</p>
+  <p>Quy tắc đặt tên gợi ý — luôn có tiền tố số trang:</p>
+  <pre><code>p{số trang}_{loại}_{ý nghĩa}
+
+Ví dụ:
+p0_cb_light1, p0_bt_actionx, p0_sl_red
+p1_cb_light1
+p4_txt_temp, p4_wave_temp</code></pre>
+  <div class="box ok">
+    <strong>Lợi ích</strong>
+    Nhìn tên biết ngay thuộc Page nào, không cần mở Attribute Panel để tra; tránh vĩnh viễn lỗi "1 lệnh chạy khắp các trang"; dễ debug khi bảng tra cứu phình to.
+  </div>
+</section>
+
+<section id="loi">
+  <h2>12. Checklist lỗi thường gặp <span class="tag">Đọc trước khi debug</span></h2>
+  <table>
+    <tr><th>Triệu chứng</th><th>Nguyên nhân</th><th>Cách sửa</th></tr>
+    <tr>
+      <td>Chạm object nhưng ESP32 không nhận được gì</td>
+      <td>Chưa tick <strong>Send Component ID</strong> trong Event của object</td>
+      <td>Mở object trong Nextion Editor &rarr; Event &rarr; tick Send Component ID</td>
+    </tr>
+    <tr>
+      <td>Object có event nhưng callback không chạy (không lỗi build)</td>
+      <td>Sai loại event: cấu hình <strong>Touch Press</strong> trong Editor nhưng code dùng <code>attachPop()</code> (chờ Release), hoặc ngược lại</td>
+      <td>Đồng nhất: Release &harr; <code>attachPop()</code>, Press &harr; <code>attachPush()</code>. Nên chọn 1 chuẩn dùng xuyên suốt.</td>
+    </tr>
+    <tr>
+      <td>Log hiện <code>recvRetCommandFinished err</code></td>
+      <td>Một đoạn code khác đang block <code>loop()</code> (vd: đọc cảm biến kiểu blocking) đúng lúc UART có dữ liệu</td>
+      <td>Chuyển các thao tác chờ lâu sang non-blocking (dùng <code>millis()</code>)</td>
+    </tr>
+    <tr>
+      <td>Build lỗi <code>UnknownPackageError</code> khi cài thư viện Nextion</td>
+      <td>Tên package trên PlatformIO Registry khác tên repo GitHub</td>
+      <td>Dùng đúng tên registry: <code>itead/Nextion</code> (không phải <code>ITEADLIB_Arduino_Nextion</code>)</td>
+    </tr>
+    <tr>
+      <td>Lỗi <code>#include &lt;SoftwareSerial.h&gt;</code> compilation terminated</td>
+      <td>File <code>NexUpload.cpp</code> trong thư viện gốc không tương thích ESP32 (chỉ dùng cho AVR)</td>
+      <td>Bọc toàn bộ nội dung <code>NexUpload.cpp/.h</code> trong <code>#if 0 ... #endif</code> (tính năng này không cần cho mô hình A)</td>
+    </tr>
+    <tr>
+      <td>Lỗi linker <code>undefined reference to ..._callback</code></td>
+      <td>Có <code>attachPop()</code>/forward declare gọi hàm callback nhưng chưa định nghĩa thân hàm</td>
+      <td>Đảm bảo mọi object trong <code>nextionAttachCallbacks()</code> đều có hàm callback được implement đầy đủ</td>
+    </tr>
+    <tr>
+      <td>Trùng Component ID gây xử lý nhầm object</td>
+      <td>Component ID tự đánh lại từ đầu ở mỗi trang &rarr; dễ trùng số giữa các Page khác nhau</td>
+      <td>Luôn kiểm tra cả cặp (Page ID, Component ID), không chỉ Component ID</td>
+    </tr>
+    <tr>
+      <td>1 object hiển thị/gán đúng, nhưng object "giống vậy" ở Page khác cũng tự đổi theo</td>
+      <td>Trùng tên (Objname) giữa các Page — thư viện gửi lệnh theo tên, không theo Page+ID</td>
+      <td>Đặt tên duy nhất toàn project, luôn có tiền tố số trang (vd: <code>p0_cb_light1</code>)</td>
+    </tr>
+    <tr>
+      <td>Waveform không thấy vẽ gì dù Text cùng lúc vẫn cập nhật đúng số</td>
+      <td>Sai <code>id</code> thật của Waveform, hoặc trùng màu nền/nét vẽ, hoặc channel chưa cấu hình</td>
+      <td>Test tay qua Docklight bằng lệnh <code>add id,channel,value</code>; kiểm tra lại Attribute Panel</td>
+    </tr>
+  </table>
+</section>
+
+</div>
+
+<footer>Ghi chú kỹ thuật cá nhân — dự án ESP32 (WROOM-32) &harr; Nextion, PlatformIO/VSCode.</footer>
+
+</body>
+</html>
